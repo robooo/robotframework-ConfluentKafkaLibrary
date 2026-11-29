@@ -22,17 +22,20 @@ jobs:
   # This workflow contains a single job called "build"
   build:
     # The type of runner that the job will run on
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # minimum: the lowest confluent-kafka and Python allowed by pyproject.toml
         # latest: the newest compatible confluent-kafka on the newest Python
         include:
+          # setup-python has no Python 3.9 builds for Ubuntu 26.04 (3.9 is end of life)
           - confluent-kafka: minimum
             python: '3.9'
+            os: ubuntu-24.04
           - confluent-kafka: latest
             python: '3.x'
+            os: ubuntu-latest
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
