@@ -242,16 +242,17 @@ Commit And Get Committed Offsets
 *** Keywords ***
 Starting Test
     Set Suite Variable  ${TEST_TOPIC}  test
+    ${producer_group_id}=  Create Producer
+    Set Suite Variable  ${PRODUCER_ID}  ${producer_group_id}
+
+    Set Suite Variable  ${P_ID}  ${0}
+    # Producing first creates the topic, so the threaded consumer gets its assignment right away
+    Prepare Data
     ${thread}=  Start Consumer Threaded  topics=${TEST_TOPIC}
     ${gid}=  Get Thread Group Id  ${thread}
     Log  ${gid}
     Set Suite Variable  ${THREADED_GROUPID}  ${gid}
     Set Suite Variable  ${MAIN_THREAD}  ${thread}
-    ${producer_group_id}=  Create Producer
-    Set Suite Variable  ${PRODUCER_ID}  ${producer_group_id}
-
-    Set Suite Variable  ${P_ID}  ${0}
-    Prepare Data
 
     ${topics}=  List Topics  ${producer_group_id}
     ${partitions}=  Get Topic Partitions  ${topics['${TEST_TOPIC}']}
