@@ -8,11 +8,12 @@ Since `2026.11.0`, ConfluentKafkaLibrary uses its own date-based version (`YEAR.
 
 The supported confluent-kafka-python range is in the package requirements and tested in CI (the minimum and the latest version, weekly). pip installs the newest version in that range; pin `confluent-kafka` in your own requirements if you need a specific one.
 
-| ConfluentKafkaLibrary | confluent-kafka-python |
-|---|---|
-| 2026.11.0 | >= 2.16.1, < 3 |
-| 2.16.1.post2, 2.16.1.post3 | >= 2.16.1, < 3 |
-| X.Y.Z.postN (up to 2.16.1.post1) | == X.Y.Z |
+| ConfluentKafkaLibrary | confluent-kafka-python | Python |
+|---|---|---|
+| 2026.11.1 | >= 2.16.1, < 3 | >= 3.9 |
+| 2026.11.0 | >= 2.16.1, < 3 | >= 3.8 |
+| 2.16.1.post2, 2.16.1.post3 | >= 2.16.1, < 3 | >= 3.8 |
+| X.Y.Z.postN (up to 2.16.1.post1) | == X.Y.Z | |
 
 ## Documentation
 

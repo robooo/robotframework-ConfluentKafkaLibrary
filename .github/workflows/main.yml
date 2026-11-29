@@ -26,13 +26,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # minimum: the lowest confluent-kafka allowed by pyproject.toml; latest: newest compatible release
-        confluent-kafka: [minimum, latest]
+        # minimum: the lowest confluent-kafka and Python allowed by pyproject.toml
+        # latest: the newest compatible confluent-kafka on the newest Python
+        include:
+          - confluent-kafka: minimum
+            python: '3.9'
+          - confluent-kafka: latest
+            python: '3.x'
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
 
       - name: Spin up kafka
         run: cd examples && docker compose up -d && cd ..
@@ -49,7 +59,8 @@ jobs:
       - name: Install minimum confluent-kafka
         if: matrix.confluent-kafka == 'minimum'
         run: |
-          MIN=$(python3 -c "import re,tomllib; d=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; print(re.search(r'confluent-kafka\s*>=\s*([\w.]+)', ' '.join(d)).group(1))")
+          # plain regex instead of tomllib, which needs Python 3.11+
+          MIN=$(python3 -c "import re; print(re.search(r'confluent-kafka\s*>=\s*([\w.]+)', open('pyproject.toml').read()).group(1))")
           pip install "confluent-kafka==$MIN"
       - name: Show confluent-kafka version
         run: python3 -c "import confluent_kafka; print(confluent_kafka.version(), confluent_kafka.libversion())"
