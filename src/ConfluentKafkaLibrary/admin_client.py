@@ -102,6 +102,69 @@ class KafkaAdminClient():
                 groups_results[con_id] = e
         return groups_results
 
+    def alter_group_offsets(self, group_id, group_ids, topic_partitions, request_timeout=10):
+        """Set the committed offsets of consumer groups, for example to reset a group to a
+        given position between tests. Counterpart of `List Group Offsets`.
+        Returns a dictionary with the group id as key and the list of altered `TopicPartition`
+        as value (or the exception if the request for that group failed). A partition that
+        could not be altered has its ``error`` attribute set.
+
+        The group must have no active members: close its consumers first (`Close Consumer`),
+        otherwise the broker rejects the request.
+        - ``group_ids`` (str or list(str)): Consumer group(s) to alter.
+        - ``topic_partitions`` (`TopicPartition` or list of `TopicPartition`): Partitions with
+            the new offset, which is the next message the group will consume. The offset must
+            be a real offset (`0` or higher), special offsets like `${OFFSET_BEGINNING}` are
+            not accepted. Use `Get Watermark Offsets` to find the first or last offset.
+        - ``request_timeout`` (int): Maximum response time before timing out.
+            Default: `10`.
+        """
+        if not isinstance(group_ids, list):
+            group_ids = [group_ids]
+        if isinstance(topic_partitions, TopicPartition):
+            topic_partitions = [topic_partitions]
+
+        # The confluent-kafka API supports only a single group per request.
+        groups_results = {}
+        for con_id in group_ids:
+            request = [ConsumerGroupTopicPartitions(con_id, topic_partitions)]
+            try:
+                response = self.admin_clients[group_id].alter_consumer_group_offsets(
+                    request, request_timeout=request_timeout)
+                groups_results[con_id] = response[con_id].result().topic_partitions
+            except KafkaException as e:
+                groups_results[con_id] = e
+        return groups_results
+
+    def delete_records(self, group_id, topic_partitions, request_timeout=10, operation_timeout=10):
+        """Delete all records before the given offsets, for example to start a test with an
+        empty topic without recreating it.
+        Returns a dictionary with the `TopicPartition` as key and the result as value: an object
+        whose ``low_watermark`` is the new first offset of the partition, or the exception if
+        deleting from that partition failed. Look up a result with any `TopicPartition` of the
+        same topic and partition, e.g. ``${result}[${tp}]``.
+        - ``topic_partitions`` (`TopicPartition` or list of `TopicPartition`): Partitions with the
+            offset before which all records are deleted (that offset itself is kept).
+            Use `${OFFSET_END}` to delete all records of the partition.
+        - ``request_timeout`` (float): Maximum response time before timing out.
+            Default: `10`.
+        - ``operation_timeout`` (float): How long the broker waits for the deletion to
+            propagate in the cluster. `0` returns immediately. Default: `10`.
+        """
+        if isinstance(topic_partitions, TopicPartition):
+            topic_partitions = [topic_partitions]
+
+        fs = self.admin_clients[group_id].delete_records(
+            topic_partitions, request_timeout=request_timeout, operation_timeout=operation_timeout)
+
+        records_results = {}
+        for topic_partition, f in fs.items():
+            try:
+                records_results[topic_partition] = f.result()
+            except KafkaException as e:
+                records_results[topic_partition] = e
+        return records_results
+
     def delete_groups(self, group_id, group_ids, request_timeout=10):
         """Delete the given consumer groups.
         - ``group_ids`` (list(str)): List of group_ids which need to be deleted.
