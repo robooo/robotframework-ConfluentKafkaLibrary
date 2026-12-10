@@ -107,6 +107,74 @@ AdminClient List Group Offsets
                 ...  Close Admin Client  ${admin_client_id}  AND
                 ...  Close Producer  ${producer_id}
 
+AdminClient Alter Group Offsets
+    # Rewinds a consumer group, so it consumes the last two messages again.
+    ${topic}=  Evaluate  'admin-alter-offsets-' + str(uuid.uuid4())  modules=uuid
+    ${producer_id}=  Create Producer
+    FOR  ${value}  IN  first  second  third
+      Produce  ${producer_id}  topic=${topic}  value=${value}  partition=${0}
+    END
+    Wait Until Keyword Succeeds  10x  0.5s  All Messages Are Delivered  ${producer_id}
+    ${group_id}=  Create Consumer  auto_offset_reset=earliest  enable_auto_commit=${False}
+    Subscribe Topic  ${group_id}  topics=${topic}
+    ${messages}=  Poll  group_id=${group_id}  max_records=3
+    Length Should Be  ${messages}  3
+    Commit  ${group_id}
+    # Offsets can only be altered while the group has no active members.
+    Unsubscribe  ${group_id}
+    Close Consumer  ${group_id}
+
+    ${admin_client_id}=  Create Admin Client
+    ${tp}=  Create Topic Partition  ${topic}  ${0}  ${1}
+    ${result}=  Alter Group Offsets  ${admin_client_id}  ${group_id}  ${tp}
+    ${partitions}=  Set Variable  ${result}[${group_id}]
+    Length Should Be  ${partitions}  1
+    Should Be Equal  ${partitions[0].error}  ${None}
+    Should Be Equal As Integers  ${partitions[0].offset}  1
+    ${offsets}=  List Group Offsets  ${admin_client_id}  ${group_id}
+    ${partitions}=  Set Variable  ${offsets}[${group_id}]
+    Should Be Equal As Integers  ${partitions[0].offset}  1
+
+    ${group_id}=  Create Consumer  group_id=${group_id}  auto_offset_reset=earliest  enable_auto_commit=${False}
+    Subscribe Topic  ${group_id}  topics=${topic}
+    ${messages}=  Poll  group_id=${group_id}  max_records=2  decode_format=utf8
+    ${expected}=  Create List  second  third
+    Lists Should Be Equal  ${expected}  ${messages}
+    [Teardown]  Run Keywords  Basic Teardown  ${group_id}  AND
+                ...  Close Admin Client  ${admin_client_id}  AND
+                ...  Close Producer  ${producer_id}
+
+AdminClient Delete Records
+    # Empties a topic without recreating it: all records before the given offset are deleted.
+    ${topic}=  Evaluate  'admin-delete-records-' + str(uuid.uuid4())  modules=uuid
+    ${producer_id}=  Create Producer
+    FOR  ${value}  IN  first  second  third
+      Produce  ${producer_id}  topic=${topic}  value=${value}  partition=${0}
+    END
+    Wait Until Keyword Succeeds  10x  0.5s  All Messages Are Delivered  ${producer_id}
+    ${admin_client_id}=  Create Admin Client
+    ${consumer_id}=  Create Consumer
+
+    ${tp}=  Create Topic Partition  ${topic}  ${0}  ${2}
+    ${result}=  Delete Records  ${admin_client_id}  ${tp}
+    ${deleted}=  Set Variable  ${result}[${tp}]
+    Should Be Equal As Integers  ${deleted.low_watermark}  2
+    ${watermarks}=  Get Watermark Offsets  ${consumer_id}  ${tp}  timeout=${10}
+    Should Be Equal As Integers  ${watermarks[0]}  2
+    Should Be Equal As Integers  ${watermarks[1]}  3
+
+    ${tp}=  Create Topic Partition  ${topic}  ${0}  ${OFFSET_END}
+    ${result}=  Delete Records  ${admin_client_id}  ${tp}
+    ${deleted}=  Set Variable  ${result}[${tp}]
+    Should Be Equal As Integers  ${deleted.low_watermark}  3
+    ${watermarks}=  Get Watermark Offsets  ${consumer_id}  ${tp}  timeout=${10}
+    Should Be Equal As Integers  ${watermarks[0]}  3
+    Should Be Equal As Integers  ${watermarks[1]}  3
+    [Teardown]  Run Keywords  Close Consumer  ${consumer_id}  AND
+                ...  Close Producer  ${producer_id}  AND
+                ...  Delete Topics  ${admin_client_id}  ${topic}  AND
+                ...  Close Admin Client  ${admin_client_id}
+
 AdminClient Delete Consumer Groups
     ${producer_group_id}=  Create Producer
     Produce  ${producer_group_id}  topic=admindeltest  value=Hello  partition=${0}
